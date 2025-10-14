@@ -2,11 +2,11 @@ name: Deploy to Oracle VM (FTP and FACE SEARCH)
 
 on:
   workflow_run:
-    workflows: ["ci:publish docker image"] # must match your build workflow name
+    workflows: ["ci:publish docker image"]
     branches: [main]
     types:
       - completed
-  workflow_dispatch: # optional manual trigger for redeploy
+  workflow_dispatch:
 
 jobs:
   deploy:
@@ -26,20 +26,20 @@ jobs:
             echo "Waiting for image to be available..."
             sleep 30
 
-            echo "Pulling and redeploying nill2/cctv-rag-service-caddy:latest..."
+            echo "Pulling latest image..."
             docker pull nill2/cctv-rag-service-caddy:latest
 
-            echo "Stopping old container..."
+            echo "Stopping and removing old container..."
             docker stop cctv-rag-service-caddy || true
             docker rm cctv-rag-service-caddy || true
 
             echo "Starting new container..."
             docker run -d \
-              --name cctv-rag-service-caddy
+              --name cctv-rag-service-caddy \
               --restart=always \
-              -p 80:808000 \
+              -p 80:80 \
               -p 443:443 \
               nill2/cctv-rag-service-caddy:latest
 
-            echo "✅ Deployment complete! Cleaning up old images..."
+            echo "✅ Deployment complete!"
             docker image prune -f
