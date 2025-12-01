@@ -1,11 +1,10 @@
-name: Deploy to Oracle VM (FTP and FACE SEARCH)
+name: Deploy Caddy (reverse proxy)
 
 on:
   workflow_run:
     workflows: ["ci:publish docker image"]
     branches: [main]
-    types:
-      - completed
+    types: [completed]
   workflow_dispatch:
 
 jobs:
@@ -14,32 +13,39 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Deploy updated container to Oracle VM
+      - name: Deploy Caddy to Oracle VM
         uses: appleboy/ssh-action@v1.1.0
         with:
           host: ${{ secrets.FTP_IP }}
           username: ${{ secrets.VM_FACEDETECTION_USER }}
           key: ${{ secrets.VM_FACEDETECTION_SSH_KEY }}
-          timeout: 2100s
-          command_timeout: 2100s
           script: |
-            echo "Waiting for image to be available..."
-            sleep 30
+            echo "Waiting for image..."
+            sleep 20
 
-            echo "Pulling latest image..."
+            echo "Creating network if not exists..."
+            docker network create cctv-net || true
+
+            echo "Pulling latest caddy image..."
             docker pull nill2/cctv-rag-service-caddy:latest
 
-            echo "Stopping and removing old container..."
+            echo "Stopping old caddy..."
             docker stop cctv-rag-service-caddy || true
             docker rm cctv-rag-service-caddy || true
 
-            echo "Starting new container..."
+            echo "Starting new caddy container..."
             docker run -d \
               --name cctv-rag-service-caddy \
+              --network cctv-net \
               --restart=always \
               -p 80:80 \
               -p 443:443 \
               nill2/cctv-rag-service-caddy:latest
 
-            echo "✅ Deployment complete!"
+            echo "Reconnecting backend (if running)..."
+            docker network connect cctv-net cctv-rag-service 2>/dev/null || true
+
+            echo "Cleanup..."
             docker image prune -f
+
+            echo "✅ Caddy deployed successfully"
